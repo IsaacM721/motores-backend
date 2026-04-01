@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Users: read/write own profile, cannot set isIdentityVerified
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null
+                    && request.auth.uid == uid
+                    && !request.resource.data.keys().hasAny(['isIdentityVerified']);
+      allow update: if request.auth != null
+                    && request.auth.uid == uid
+                    && !request.resource.data.diff(resource.data).affectedKeys()
+                        .hasAny(['isIdentityVerified', 'uid']);
+    }
+
+    // Cars: anyone authenticated can read, writes only via Cloud Functions
+    match /cars/{carId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Bookings: users can read their own, writes only via Cloud Functions
+    match /bookings/{bookingId} {
+      allow read: if request.auth != null
+                  && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+  }
+}
